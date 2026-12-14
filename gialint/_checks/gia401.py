@@ -1,5 +1,9 @@
 def check(tool_xml_root, tool_path):
-    containers = tool_xml_root.findall('./requirements/container')
+    requirements = tool_xml_root.find('./requirements')
+    if requirements is None:
+        return
+
+    containers = requirements.findall('./container')
     if not containers:
         return
 
@@ -9,4 +13,4 @@ def check(tool_xml_root, tool_path):
         if (container.text or '').strip()
     }
     if not {'docker', 'singularity'}.issubset(image_types):
-        yield tool_xml_root.sourceline
+        yield requirements.sourceline

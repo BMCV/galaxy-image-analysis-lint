@@ -9,23 +9,23 @@
             <container type="singularity">https://example.org/example%3A1.0</container>
         </requirements>
     </test-tool>
-    <test-tool lines_with_volations="+0">
+    <test-tool lines_with_volations="+1">
         <requirements>
             <container type="docker">example:1.0</container>
         </requirements>
     </test-tool>
-    <test-tool lines_with_volations="+0">
+    <test-tool lines_with_volations="+1">
         <requirements>
             <container type="singularity">example:1.0</container>
         </requirements>
     </test-tool>
-    <test-tool lines_with_volations="+0">
+    <test-tool lines_with_volations="+1">
         <requirements>
             <container type="docker">example:1.0</container>
             <container type="singularity">   </container>
         </requirements>
     </test-tool>
-    <test-tool lines_with_volations="+0">
+    <test-tool lines_with_volations="+1">
         <requirements><container type="other">example:1.0</container></requirements>
     </test-tool>
     <test-tool>
