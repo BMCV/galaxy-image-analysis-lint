@@ -12,3 +12,7 @@ GIA205 = 'Command uses Python script that is not referenced under `required_file
 
 # Issues with annotations
 GIA301 = 'Image data tools should be annotated with the EDAM operation `operation_3443` by convention.'
+
+# Issues with container requirements
+GIA401 = 'When using containers, provide both Docker and Singularity images.'
+GIA402 = 'Container images must have an explicit tag other than `latest`.'
