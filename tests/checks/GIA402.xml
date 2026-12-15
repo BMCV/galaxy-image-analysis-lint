@@ -1,0 +1,33 @@
+<tests>
+    <test-tool/>
+    <test-tool>
+        <requirements>
+            <container type="docker">quay.io/biocontainers/mulled-v2-6a2891161dcf5f35b38c6a49fff923163de7a66d:159a5b483a078f27b97a401b0626abac09e5f2d1-0</container>
+            <container type="singularity">https://depot.galaxyproject.org/singularity/mulled-v2-6a2891161dcf5f35b38c6a49fff923163de7a66d%3A159a5b483a078f27b97a401b0626abac09e5f2d1-0</container>
+            <container type="docker">registry.example.org:5000/image:1.2</container>
+            <container type="singularity">https://example.org:8443/image:1.2?download=1</container>
+        </requirements>
+    </test-tool>
+    <test-tool lines_with_volations="+2,+3,+4,+5,+6,+7,+8,+9,+10">
+        <requirements>
+            <container type="docker">ubuntu</container>
+            <container type="docker">registry.example.org:5000/image</container>
+            <container type="docker">ubuntu:latest</container>
+            <container type="docker">ubuntu:LATEST</container>
+            <container type="docker">ubuntu:</container>
+            <container type="singularity">https://example.org/image</container>
+            <container type="singularity">https://example.org/image%3Alatest</container>
+            <container type="docker"/>
+            <container type="docker">ubuntu@sha256:0123456789abcdef</container>
+        </requirements>
+    </test-tool>
+    <test-tool lines_with_volations="+2,+3">
+        <requirements>
+            <container type="docker">ubuntu:invalid tag</container>
+            <container type="singularity">https://[invalid/image:1.0</container>
+        </requirements>
+    </test-tool>
+    <test-tool>
+        <tests><test><container type="docker">not-a-requirement</container></test></tests>
+    </test-tool>
+</tests>
