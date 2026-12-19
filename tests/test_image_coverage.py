@@ -5,19 +5,13 @@ from unittest.mock import patch
 
 import numpy as np
 import tifffile
+import zarr
 from galaxy.util import xml_macros
-from giatools.io import (
-    backends,
-    imreadraw,
-)
+from giatools.io import imreadraw
 from lxml import etree
 from PIL import Image
 
 import gialint
-
-HAS_OMEZARR = any(backend.name == 'omezarr' for backend in backends)
-if HAS_OMEZARR:
-    import zarr
 
 
 class ImageCoverageTest(unittest.TestCase):
@@ -37,8 +31,7 @@ class ImageCoverageTest(unittest.TestCase):
             metadata={'axes': 'YX'},
         )
         Image.fromarray(np.full((4, 5, 3), 7, dtype=np.uint8)).save(self.data / 'rgb.png')
-        if HAS_OMEZARR:
-            self.create_zarr('image.zarr', np.arange(24, dtype=np.uint8).reshape(2, 3, 4), 'zyx', (1, 2, 2), 2)
+        self.create_zarr('image.zarr', np.arange(24, dtype=np.uint8).reshape(2, 3, 4), 'zyx', (1, 2, 2), 2)
 
     def create_zarr(self, name, data, axes, chunks, version):
         root = zarr.open_group(str(self.data / name), mode='w', zarr_format=version)
@@ -83,7 +76,7 @@ class ImageCoverageTest(unittest.TestCase):
         inputs = '<param name="image" type="data" format="tiff,png,zarr"/>'
         for code, (first, second, third, fourth) in cases.items():
             for value, expected in ((first, 0), (second, 0), (third, 1), (fourth, 1)):
-                if value is not None and (value != 'image.zarr' or HAS_OMEZARR):
+                if value is not None:
                     with self.subTest(code=code, image=value):
                         tests = f'<test><param name="image" value="{value}"/></test>'
                         self.assertEqual(len(self.check(code, inputs, tests)), expected)
@@ -175,7 +168,6 @@ class ImageCoverageTest(unittest.TestCase):
         self.assertEqual(len(self.check('GIA112', inputs, tests)), 1)
         self.assertEqual(len(self.check('GIA113', inputs, tests)), 1)
 
-    @unittest.skipUnless(HAS_OMEZARR, 'giatools OME-Zarr backend requires Python 3.11 or later')
     def test_non_binary_values_can_span_zarr_chunks(self):
         self.create_zarr('chunks.zarr', np.array([[0, 0, 1, 1, 2, 2]], dtype=np.uint8), 'yx', (1, 2), 3)
         inputs = '<param name="i" type="data" format="zarr"/>'

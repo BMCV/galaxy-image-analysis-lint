@@ -16,7 +16,7 @@ setup(
     url='https://kostrykin.com',
     license='MIT',
     packages=['gialint', 'gialint._checks'],
-    python_requires='>=3.10',
+    python_requires='>=3.11',
     install_requires=[
         'galaxy-util>=25.0',
         'galaxy-tool-util>=25.0',
@@ -24,7 +24,6 @@ setup(
         'Cheetah3>=3.2.6.post1',
         'pyyaml>=6.0.3',
         'numpy>=1.23.5',
-        'giatools>=0.7.3; python_version < "3.11"',
-        'giatools[omezarr]>=0.7.3; python_version >= "3.11"',
+        'giatools[omezarr]>=0.7.3',
     ],
 )
