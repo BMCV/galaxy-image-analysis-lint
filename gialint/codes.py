@@ -1,4 +1,4 @@
-# Issues with input and output datatypes
+# Issues with input parameters, validators, or output datatypes
 GIA101 = 'Use `format="tabular,tsv"` for table data input parameters or a superset thereof.'
 GIA102 = 'Use `tiff` instead of `tif`.'
 GIA103 = 'Use `format="tabular"` for table data output.'
@@ -13,6 +13,6 @@ GIA205 = 'Command uses Python script that is not referenced under `required_file
 # Issues with annotations
 GIA301 = 'Image data tools should be annotated with the EDAM operation `operation_3443` by convention.'
 
-# Issues with container requirements
+# Issues with requirements
 GIA401 = 'When using containers, provide both Docker and Singularity images.'
 GIA402 = 'Container images must have an explicit tag other than `latest`.'
