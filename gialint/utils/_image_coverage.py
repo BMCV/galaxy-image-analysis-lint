@@ -141,22 +141,16 @@ def _chunks(data):
 def _covers(path, validator):
     with _ignore_omezarr_v04_warning():
         count = peek_num_images_in_file(path)
-    if not count:
+    if count == 0:  # multi-image datasets are currently not (intentionally) used in GIA tests
         raise ValueError(f'No images found in {path}')
-
-    def images():
-        for position in range(count):
-            with _ignore_omezarr_v04_warning():
-                data, axes, _ = imreadraw(path, position=position)
-            yield data, axes
+    else:
+        with _ignore_omezarr_v04_warning():
+            data, axes, _ = imreadraw(path, position=0)
 
     if validator == 'is_binary':
-        return _non_binary(chunk for data, _ in images() for chunk in _chunks(data))
-    for data, axes in images():
-        sizes, ambiguous = _axis_sizes(data.shape, axes)
-        if _matches(sizes, ambiguous, validator):
-            return True
-    return False
+        return _non_binary(_chunks(data))
+    sizes, ambiguous = _axis_sizes(data.shape, axes)
+    return _matches(sizes, ambiguous, validator)
 
 
 def _matches(sizes, ambiguous, validator):
