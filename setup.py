@@ -26,5 +26,6 @@ setup(
         'pyyaml>=6.0.3',
         'numpy>=1.23.5',
         'giatools[omezarr]>=0.7.3',
+        'imagecodecs>=2025.11.11',
     ],
 )

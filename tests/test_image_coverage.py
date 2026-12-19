@@ -84,6 +84,17 @@ class ImageCoverageTest(unittest.TestCase):
             self.assertEqual(self.check('GIA111', inputs, tests), [])
             reader.assert_not_called()
 
+    def test_jpeg_compressed_svs_is_read(self):
+        image = np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3)
+        Image.fromarray(image).save(self.data / 'image.svs', format='TIFF', compression='jpeg')
+        inputs = '<param name="i" type="data" format="svs,tiff"/>'
+        tests = '<test><param name="i" value="image.svs"/></test>'
+        for code, expected in (('GIA111', 0), ('GIA112', 1), ('GIA113', 1), ('GIA114', 0), ('GIA115', 0)):
+            with self.subTest(code=code):
+                results = self.check(code, inputs, tests)
+                self.assertEqual(len(results), expected)
+                self.assertTrue(all(isinstance(result, int) for result in results))
+
     def test_require_coverage_for_each_image_parameter(self):
         for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
             with self.subTest(code=code):
