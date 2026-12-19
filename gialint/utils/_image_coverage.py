@@ -1,6 +1,7 @@
 import ast
 import logging
 from contextlib import contextmanager
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,12 @@ from giatools.io import (
     UnsupportedFileError,
     imreadraw,
     peek_num_images_in_file,
+)
+from ome_zarr.io import parse_url
+from ome_zarr.reader import (
+    Labels,
+    Multiscales,
+    Reader,
 )
 
 IMAGE_FORMATS = frozenset((
@@ -138,19 +145,51 @@ def _chunks(data):
         yield data
 
 
+def _is_labels_container(path, position):
+    with _ignore_omezarr_v04_warning():
+        location = parse_url(str(path))
+        if location is None:
+            return False
+        node = next(islice(Reader(location)(), position, None), None)
+    return (
+        node is not None
+        and not node.data
+        and node.load(Labels) is not None
+        and node.load(Multiscales) is None
+    )
+
+
 def _covers(path, validator):
     with _ignore_omezarr_v04_warning():
         count = peek_num_images_in_file(path)
-    if count == 0:  # multi-image datasets are currently not (intentionally) used in GIA tests
+    if count == 0:
         raise ValueError(f'No images found in {path}')
-    else:
-        with _ignore_omezarr_v04_warning():
-            data, axes, _ = imreadraw(path, position=0)
+
+    def images():
+        found = False
+        for position in range(count):
+            try:
+                with _ignore_omezarr_v04_warning():
+                    data, axes, _ = imreadraw(path, position=position)
+            except CorruptFileError as exc:
+                if (
+                    (str(exc) or exc.filepath) == 'OME-Zarr node is missing axes information.'
+                    and _is_labels_container(path, position)
+                ):
+                    continue
+                raise
+            found = True
+            yield data, axes
+        if not found:
+            raise ValueError(f'No images found in {path}')
 
     if validator == 'is_binary':
-        return _non_binary(_chunks(data))
-    sizes, ambiguous = _axis_sizes(data.shape, axes)
-    return _matches(sizes, ambiguous, validator)
+        return _non_binary(chunk for data, _ in images() for chunk in _chunks(data))
+    for data, axes in images():
+        sizes, ambiguous = _axis_sizes(data.shape, axes)
+        if _matches(sizes, ambiguous, validator):
+            return True
+    return False
 
 
 def _matches(sizes, ambiguous, validator):

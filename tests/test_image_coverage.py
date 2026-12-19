@@ -240,6 +240,24 @@ class ImageCoverageTest(unittest.TestCase):
             self.assertEqual(self.check('GIA111', inputs, tests), [])
             self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
 
+    def test_omezarr_label_container_is_not_an_image(self):
+        root = zarr.open_group(str(self.data / 'labels.zarr'), mode='w', zarr_format=2)
+        root.attrs['multiscales'] = [{
+            'version': '0.4',
+            'axes': [{'name': axis, 'type': 'space'} for axis in 'zyx'],
+            'datasets': [{
+                'path': '0',
+                'coordinateTransformations': [{'type': 'scale', 'scale': [1.0, 1.0, 1.0]}],
+            }],
+        }]
+        root.create_array('0', data=np.zeros((2, 3, 4), dtype=np.uint8))
+        root.create_group('labels').attrs['labels'] = []
+        inputs = '<param name="i" type="data" format="zarr"/>'
+        tests = '<test><param name="i" value="labels.zarr"/></test>'
+        with patch('gialint.utils._image_coverage.imreadraw', wraps=imreadraw) as reader:
+            self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
+            self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
+
     def test_giatools_corrupt_image_error_is_reported(self):
         tifffile.imwrite(
             self.data / 'invalid_axes.tiff', np.zeros((3, 5, 6), dtype=np.uint8),
