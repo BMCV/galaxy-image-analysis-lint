@@ -53,6 +53,11 @@ class ImageCoverageTest(unittest.TestCase):
         tool = etree.fromstring(f'<tool>\n<inputs>{inputs}</inputs>\n<tests>{tests}</tests>\n</tool>')
         return list(gialint.check(code, tool, self.path if path else None))
 
+    def check_image(self, code, image_format, filename, path=True, name='i'):
+        inputs = f'<param name="{name}" type="data" format="{image_format}"/>'
+        tests = f'<test><param name="{name}" value="{filename}"/></test>'
+        return self.check(code, inputs, tests, path=path)
+
     def test_registered_coverage_codes(self):
         codes = set(gialint.list_codes())
         self.assertTrue({'GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'} <= codes)
@@ -76,22 +81,17 @@ class ImageCoverageTest(unittest.TestCase):
 
     def test_jpeg_is_read_and_unsupported_formats_are_not_inspected(self):
         Image.fromarray(np.full((4, 5, 3), 7, dtype=np.uint8)).save(self.data / 'rgb.jpg')
-        tests = '<test><param name="i" value="rgb.jpg"/></test>'
-        inputs = '<param name="i" type="data" format="jpeg"/>'
-        self.assertEqual(self.check('GIA111', inputs, tests), [])
-        inputs = '<param name="i" type="data" format="dcm"/>'
+        self.assertEqual(self.check_image('GIA111', 'jpeg', 'rgb.jpg'), [])
         with patch('gialint.utils._image_coverage.peek_num_images_in_file') as reader:
-            self.assertEqual(self.check('GIA111', inputs, tests), [])
+            self.assertEqual(self.check_image('GIA111', 'dcm', 'rgb.jpg'), [])
             reader.assert_not_called()
 
     def test_jpeg_compressed_svs_is_read(self):
         image = np.arange(16 * 16 * 3, dtype=np.uint8).reshape(16, 16, 3)
         Image.fromarray(image).save(self.data / 'image.svs', format='TIFF', compression='jpeg')
-        inputs = '<param name="i" type="data" format="svs,tiff"/>'
-        tests = '<test><param name="i" value="image.svs"/></test>'
         for code, expected in (('GIA111', 0), ('GIA112', 1), ('GIA113', 1), ('GIA114', 0), ('GIA115', 0)):
             with self.subTest(code=code):
-                results = self.check(code, inputs, tests)
+                results = self.check_image(code, 'svs,tiff', 'image.svs')
                 self.assertEqual(len(results), expected)
                 self.assertTrue(all(isinstance(result, int) for result in results))
 
@@ -99,10 +99,8 @@ class ImageCoverageTest(unittest.TestCase):
         self.create_zarr('legacy.zarr', np.zeros((2, 3, 4), dtype=np.uint8), 'zyx', (1, 2, 2), 2)
         root = zarr.open_group(str(self.data / 'legacy.zarr'), mode='r+')
         root.attrs['version'] = '0.4'
-        inputs = '<param name="i" type="data" format="zarr"/>'
-        tests = '<test><param name="i" value="legacy.zarr"/></test>'
         with self.assertNoLogs('ome_zarr.io', level='WARNING'):
-            results = self.check('GIA111', inputs, tests)
+            results = self.check_image('GIA111', 'zarr', 'legacy.zarr')
         self.assertEqual(len(results), 1)
         self.assertTrue(all(isinstance(result, int) for result in results))
 
@@ -120,19 +118,18 @@ class ImageCoverageTest(unittest.TestCase):
 
     def test_image_properties(self):
         cases = {
-            'GIA111': ('multi.tiff', 'rgb.png', 'binary.tiff', 'image.zarr'),
-            'GIA112': ('multi.tiff', None, 'binary.tiff', 'rgb.png'),
-            'GIA113': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
-            'GIA114': ('binary.tiff', 'rgb.png', 'multi.tiff', 'image.zarr'),
-            'GIA115': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
+            'multi.tiff': (0, 0, 0, 1, 0),
+            'rgb.png': (0, 1, 1, 0, 1),
+            'binary.tiff': (1, 1, 1, 0, 1),
+            'image.zarr': (1, None, 0, 1, 0),
         }
-        inputs = '<param name="image" type="data" format="tiff,png,zarr"/>'
-        for code, (first, second, third, fourth) in cases.items():
-            for value, expected in ((first, 0), (second, 0), (third, 1), (fourth, 1)):
-                if value is not None:
+        codes = ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115')
+        for value, expectations in cases.items():
+            for code, expected in zip(codes, expectations, strict=True):
+                if expected is not None:
                     with self.subTest(code=code, image=value):
-                        tests = f'<test><param name="image" value="{value}"/></test>'
-                        self.assertEqual(len(self.check(code, inputs, tests)), expected)
+                        results = self.check_image(code, 'tiff,png,zarr', value, name='image')
+                        self.assertEqual(len(results), expected)
 
     def test_expanded_and_unexpanded_validators(self):
         cases = {
@@ -259,25 +256,20 @@ class ImageCoverageTest(unittest.TestCase):
         self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
 
     def test_unreadable_images_report_details(self):
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        results = self.check('GIA111', inputs, '<test><param name="i" value="missing.tiff"/></test>')
+        results = self.check_image('GIA111', 'tiff', 'missing.tiff')
         self.assertIn('missing.tiff', results[0]['details'])
-        results = self.check('GIA111', inputs, '<test><param name="i" value="missing.tiff"/></test>', path=False)
+        results = self.check_image('GIA111', 'tiff', 'missing.tiff', path=False)
         self.assertIn('tool directory is unavailable', results[0]['details'])
 
     def test_empty_images_and_unknown_axes_report_details(self):
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="binary.tiff"/></test>'
         with patch('gialint.utils._image_coverage.peek_num_images_in_file', return_value=0):
-            results = self.check('GIA111', inputs, tests)
+            results = self.check_image('GIA111', 'tiff', 'binary.tiff')
         self.assertIn('No images found', results[0]['details'])
         with patch('gialint.utils._image_coverage.imreadraw', return_value=(np.zeros((2, 2)), 'QYX', None)):
-            results = self.check('GIA111', inputs, tests)
+            results = self.check_image('GIA111', 'tiff', 'binary.tiff')
         self.assertIn('unknown image axes', results[0]['details'])
 
     def test_giatools_reads_only_first_image_series(self):
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="series.tiff"/></test>'
         for rgb_first in (False, True):
             with self.subTest(rgb_first=rgb_first):
                 with tifffile.TiffWriter(self.data / 'series.tiff') as writer:
@@ -288,16 +280,14 @@ class ImageCoverageTest(unittest.TestCase):
                         else:
                             writer.write(np.zeros((4, 5), dtype=np.uint8), metadata={'axes': 'YX'})
                 with patch('gialint.utils._image_coverage.imreadraw', wraps=imreadraw) as reader:
-                    self.assertEqual(len(self.check('GIA111', inputs, tests)), 0 if rgb_first else 1)
+                    self.assertEqual(len(self.check_image('GIA111', 'tiff', 'series.tiff')), 0 if rgb_first else 1)
                     self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0])
 
     def test_omezarr_label_group_is_not_read_as_an_image(self):
         root = zarr.open_group(str(self.data / 'image.zarr'), mode='r+')
         root.create_group('labels').attrs['labels'] = []
-        inputs = '<param name="i" type="data" format="zarr"/>'
-        tests = '<test><param name="i" value="image.zarr"/></test>'
         with patch('gialint.utils._image_coverage.imreadraw', wraps=imreadraw) as reader:
-            results = self.check('GIA111', inputs, tests)
+            results = self.check_image('GIA111', 'zarr', 'image.zarr')
             self.assertEqual(len(results), 1)
             self.assertIsInstance(results[0], int)
             self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0])
@@ -307,9 +297,7 @@ class ImageCoverageTest(unittest.TestCase):
             self.data / 'invalid_axes.tiff', np.zeros((3, 5, 6), dtype=np.uint8),
             metadata={'axes': 'AYX'}, photometric='minisblack',
         )
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="invalid_axes.tiff"/></test>'
-        results = self.check('GIA113', inputs, tests)
+        results = self.check_image('GIA113', 'tiff', 'invalid_axes.tiff')
         self.assertIn('unsupported axes', results[0]['details'])
 
     def test_unknown_tiff_axis_does_not_prove_2d(self):
@@ -317,10 +305,8 @@ class ImageCoverageTest(unittest.TestCase):
             self.data / 'unknown.tiff', np.zeros((3, 5, 6), dtype=np.uint8),
             metadata={'axes': 'QYX'}, photometric='minisblack',
         )
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="unknown.tiff"/></test>'
-        self.assertEqual(len(self.check('GIA113', inputs, tests)), 1)
-        self.assertEqual(len(self.check('GIA114', inputs, tests)), 1)
+        self.assertEqual(len(self.check_image('GIA113', 'tiff', 'unknown.tiff')), 1)
+        self.assertEqual(len(self.check_image('GIA114', 'tiff', 'unknown.tiff')), 1)
 
     def test_non_binary_values_can_span_zarr_chunks(self):
         self.create_zarr('chunks.zarr', np.array([[0, 0, 1, 1, 2, 2]], dtype=np.uint8), 'yx', (1, 2), 3)
@@ -333,6 +319,4 @@ class ImageCoverageTest(unittest.TestCase):
     def test_nan_values_are_not_counted_repeatedly(self):
         image = np.array([[[np.nan, 0], [0, np.nan]], [[np.nan, 0], [0, np.nan]]], dtype=np.float32)
         tifffile.imwrite(self.data / 'nan.tiff', image, metadata={'axes': 'TYX'}, photometric='minisblack')
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="nan.tiff"/></test>'
-        self.assertEqual(len(self.check('GIA115', inputs, tests)), 1)
+        self.assertEqual(len(self.check_image('GIA115', 'tiff', 'nan.tiff')), 1)
