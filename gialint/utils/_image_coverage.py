@@ -1,4 +1,6 @@
 import ast
+import logging
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +30,27 @@ _VALIDATOR_EXPRESSIONS = {
                      'or int(value.metadata.num_unique_values) <= 2',
     }.items()
 }
+
+
+class _OmeZarrVersionWarningFilter(logging.Filter):
+
+    def filter(self, record):
+        return not (
+            record.name == 'ome_zarr.io'
+            and record.levelno == logging.WARNING
+            and record.getMessage() == 'version mismatch: detected: FormatV04, requested: FormatV05'
+        )
+
+
+@contextmanager
+def _ignore_omezarr_v04_warning():
+    logger = logging.getLogger('ome_zarr.io')
+    warning_filter = _OmeZarrVersionWarningFilter()
+    logger.addFilter(warning_filter)
+    try:
+        yield
+    finally:
+        logger.removeFilter(warning_filter)
 
 
 def _has_validator(param, name):
@@ -116,13 +139,15 @@ def _chunks(data):
 
 
 def _covers(path, validator):
-    count = peek_num_images_in_file(path)
+    with _ignore_omezarr_v04_warning():
+        count = peek_num_images_in_file(path)
     if not count:
         raise ValueError(f'No images found in {path}')
 
     def images():
         for position in range(count):
-            data, axes, _ = imreadraw(path, position=position)
+            with _ignore_omezarr_v04_warning():
+                data, axes, _ = imreadraw(path, position=position)
             yield data, axes
 
     if validator == 'is_binary':

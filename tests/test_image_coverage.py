@@ -95,6 +95,17 @@ class ImageCoverageTest(unittest.TestCase):
                 self.assertEqual(len(results), expected)
                 self.assertTrue(all(isinstance(result, int) for result in results))
 
+    def test_legacy_omezarr_warning_is_silent(self):
+        self.create_zarr('legacy.zarr', np.zeros((2, 3, 4), dtype=np.uint8), 'zyx', (1, 2, 2), 2)
+        root = zarr.open_group(str(self.data / 'legacy.zarr'), mode='r+')
+        root.attrs['version'] = '0.4'
+        inputs = '<param name="i" type="data" format="zarr"/>'
+        tests = '<test><param name="i" value="legacy.zarr"/></test>'
+        with self.assertNoLogs('ome_zarr.io', level='WARNING'):
+            results = self.check('GIA111', inputs, tests)
+        self.assertEqual(len(results), 1)
+        self.assertTrue(all(isinstance(result, int) for result in results))
+
     def test_require_coverage_for_each_image_parameter(self):
         for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
             with self.subTest(code=code):
