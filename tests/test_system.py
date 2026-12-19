@@ -16,11 +16,7 @@ class SystemTest(unittest.TestCase):
                 [
                     'cd "{}"'.format(self.tempdir.name),
                     '{} -m venv ./venv'.format(sys.executable),
-                    './venv/bin/python -m pip install -r "{}" -qq && '
-                    './venv/bin/python -m pip install "{}" -qq'.format(
-                        repo_root_path / 'requirements.txt',
-                        repo_root_path,
-                    ),
+                    './venv/bin/python -m pip install "{}" -qq'.format(repo_root_path),
                 ]
             ),
             shell=True,

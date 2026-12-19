@@ -3,11 +3,9 @@
 [![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/kostrykin/fff2bce97225bf905bae26d517a6c41c/raw/gialint.json)](https://github.com/BMCV/galaxy-image-analysis-lint/actions/workflows/testsuite.yml)
 [![PyPI](https://img.shields.io/pypi/v/gialint)](http://pypi.org/p/gialint)
 
-Install giatools from Bioconda or from GitHub before installing gialint, since
-giatools is not published on PyPI:
+Install from PyPI:
 
 ```bash
-python -m pip install 'git+https://github.com/BMCV/giatools.git@0.7.3'
 python -m pip install gialint
 ```
 
