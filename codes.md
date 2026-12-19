@@ -14,7 +14,8 @@
 GIA111–GIA115 check each image input for test coverage unless its corresponding
 validator is present. Tests must reference local files in the tool's `test-data`
 directory. Images and their axes are read using giatools, including its
-OME-Zarr backend. These checks apply to TIFF, PNG, JPEG, and OME-Zarr inputs;
+OME-Zarr backend. Only the first image series in each test file is inspected.
+These checks apply to TIFF, PNG, JPEG, and OME-Zarr inputs;
 other declared formats, including the generic `image` datatype, are skipped.
 Unknown axes, unsupported test files, and unreadable files cannot establish
 coverage; inspection failures are included in the diagnostic. Tests expecting
