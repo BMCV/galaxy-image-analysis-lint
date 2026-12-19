@@ -183,9 +183,10 @@ def check_coverage(tool_xml_root, tool_path, validator):
                     if _covers(path, validator):
                         covered = True
                         break
+                except UnsupportedFileError:
+                    pass  # files that cannot be read, cannot be used to determine the coverage
                 except (
-                    OSError, ValueError, KeyError, TypeError, IndexError, EOFError, RuntimeError,
-                    CorruptFileError, UnsupportedFileError,
+                    OSError, ValueError, KeyError, TypeError, IndexError, EOFError, RuntimeError, CorruptFileError,
                 ) as exc:
                     errors.append(f'{value}: {repr(exc)}')
             if covered:
