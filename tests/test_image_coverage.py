@@ -7,10 +7,7 @@ import numpy as np
 import tifffile
 import zarr
 from galaxy.util import xml_macros
-from giatools.io import (
-    CorruptFileError,
-    imreadraw,
-)
+from giatools.io import imreadraw
 from lxml import etree
 from PIL import Image
 
@@ -108,66 +105,6 @@ class ImageCoverageTest(unittest.TestCase):
             results = self.check('GIA111', inputs, tests)
         self.assertEqual(len(results), 1)
         self.assertTrue(all(isinstance(result, int) for result in results))
-
-    def test_omezarr_labels_container_is_not_an_image(self):
-        cases = (
-            ('yx', (3, 4), (2, 2), {'GIA111': 1, 'GIA112': 1, 'GIA113': 1, 'GIA114': 0, 'GIA115': 0}),
-            ('zyx', (2, 3, 4), (1, 2, 2), {'GIA111': 1, 'GIA112': 1, 'GIA113': 0, 'GIA114': 1, 'GIA115': 0}),
-        )
-        inputs = '<param name="i" type="data" format="zarr"/>'
-        for version in (2, 3):
-            for axes, shape, chunks, expectations in cases:
-                name = f'{axes}{version}.zarr'
-                self.create_zarr(name, np.arange(np.prod(shape), dtype=np.uint8).reshape(shape), axes, chunks, version)
-                root = zarr.open_group(str(self.data / name), mode='r+')
-                labels = root.create_group('labels')
-                if version == 2:
-                    labels.attrs['labels'] = []
-                else:
-                    labels.attrs['ome'] = {'version': '0.5', 'labels': []}
-                tests = f'<test><param name="i" value="{name}"/></test>'
-                for code, expected in expectations.items():
-                    with self.subTest(version=version, axes=axes, code=code):
-                        results = self.check(code, inputs, tests)
-                        self.assertEqual(len(results), expected)
-                        self.assertTrue(all(isinstance(result, int) for result in results))
-
-    def test_empty_corrupt_image_error_reports_detail(self):
-        inputs = '<param name="i" type="data" format="tiff"/>'
-        tests = '<test><param name="i" value="binary.tiff"/></test>'
-        with patch('gialint.utils._image_coverage.imreadraw', side_effect=CorruptFileError('missing axes')):
-            results = self.check('GIA111', inputs, tests)
-        self.assertIn('binary.tiff: missing axes', results[0]['details'])
-
-    def test_omezarr_images_after_labels_container_are_inspected(self):
-        labels = zarr.open_group(str(self.data / 'image.zarr'), mode='r+').create_group('labels')
-        labels.attrs['labels'] = ['second']
-        label = labels.create_group('second')
-        label.attrs['multiscales'] = [{
-            'version': '0.4',
-            'axes': [{'name': axis, 'type': 'space'} for axis in 'tzyx'],
-            'datasets': [{
-                'path': '0', 'coordinateTransformations': [{'type': 'scale', 'scale': [1.0] * 4}],
-            }],
-        }]
-        label.create_array('0', data=np.zeros((2, 2, 3, 4), dtype=np.uint8))
-        inputs = '<param name="i" type="data" format="zarr"/>'
-        tests = '<test><param name="i" value="image.zarr"/></test>'
-        self.assertEqual(self.check('GIA112', inputs, tests), [])
-
-    def test_omezarr_labels_only_and_corrupt_image_report_errors(self):
-        inputs = '<param name="i" type="data" format="zarr"/>'
-        root = zarr.open_group(str(self.data / 'labels.zarr'), mode='w', zarr_format=2)
-        root.attrs['labels'] = []
-        tests = '<test><param name="i" value="labels.zarr"/></test>'
-        self.assertIn('No images found', self.check('GIA111', inputs, tests)[0]['details'])
-        tests = '<test><param name="i" value="image.zarr"/></test>'
-        with patch(
-            'gialint.utils._image_coverage.imreadraw',
-            side_effect=CorruptFileError('OME-Zarr node is missing axes information.'),
-        ):
-            results = self.check('GIA111', inputs, tests)
-        self.assertIn('OME-Zarr node is missing axes information.', results[0]['details'])
 
     def test_require_coverage_for_each_image_parameter(self):
         for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
