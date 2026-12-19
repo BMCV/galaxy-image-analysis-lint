@@ -23,5 +23,9 @@ setup(
         'lxml>=6.0.2',
         'Cheetah3>=3.2.6.post1',
         'pyyaml>=6.0.3',
+        'numpy>=1.23.5',
+        'Pillow>=10.0',
+        'tifffile>=2023.7.10',
+        'tensorstore>=0.1.70',
     ],
 )

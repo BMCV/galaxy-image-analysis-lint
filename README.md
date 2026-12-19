@@ -8,6 +8,14 @@ Example usage:
 python -m gialint --tool_path ../galaxy-image-analysis/tools/
 ```
 
+GIA110–GIA114 check each image input for test coverage unless its corresponding
+validator is present. Tests must reference local files in the tool's `test-data`
+directory. TIFF axes are read from their metadata, OME-Zarr axes from
+`multiscales`, and other Pillow-readable images use their bands and frames.
+Unknown axes, unsupported formats, and unreadable files cannot establish
+coverage; inspection failures are included in the diagnostic. Tests expecting
+failure do not count as coverage.
+
 Run tests:
 ```bash
 python -m unittest
