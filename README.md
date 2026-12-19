@@ -14,12 +14,7 @@ Example usage:
 python -m gialint --tool_path ../galaxy-image-analysis/tools/
 ```
 
-GIA110–GIA114 check each image input for test coverage unless its corresponding
-validator is present. Tests must reference local files in the tool's `test-data`
-directory. Images and their axes are read using giatools, including its
-OME-Zarr backend. Unknown axes, unsupported formats, and unreadable files cannot
-establish coverage; inspection failures are included in the diagnostic. Tests
-expecting failure do not count as coverage.
+See [codes.md](codes.md) for the lint codes and their descriptions.
 
 Run tests:
 ```bash

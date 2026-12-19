@@ -1,4 +1,4 @@
-from .image_coverage import check_coverage
+from ._image_coverage import check_coverage
 
 
 def check(tool_xml_root, tool_path):

@@ -144,7 +144,7 @@ class ImageCoverageTest(unittest.TestCase):
             writer.write(np.zeros((4, 5, 3), dtype=np.uint8), metadata={'axes': 'YXS'}, photometric='rgb')
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="series.tiff"/></test>'
-        with patch('gialint._checks.image_coverage.imreadraw', wraps=imreadraw) as reader:
+        with patch('gialint._checks._image_coverage.imreadraw', wraps=imreadraw) as reader:
             self.assertEqual(self.check('GIA110', inputs, tests), [])
             self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
 
