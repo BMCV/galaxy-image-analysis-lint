@@ -5,16 +5,17 @@
 - **GIA101:** Use `format="tabular,tsv"` for table data input parameters or a superset thereof.
 - **GIA102:** Use `tiff` instead of `tif`.
 - **GIA103:** Use `format="tabular"` for table data output.
-- **GIA111:** Test multi-channel images unless the input has the single-channel validator.
-- **GIA112:** Test multi-frame images unless the input has the single-frame validator.
-- **GIA113:** Test 3-D images unless the input has the 2-D validator.
-- **GIA114:** Test 2-D images unless the input has the 3-D validator.
-- **GIA115:** Test non-binary images unless the input has the binary validator.
+- **GIA111:** Test multi-channel images or add a single-channel validator.
+- **GIA112:** Test multi-frame images or add a single-frame validator.
+- **GIA113:** Test 3-D images or add a 2-D validator.
+- **GIA114:** Test 2-D images or add a 3-D validator.
+- **GIA115:** Test non-binary images or add a binary validator.
 
 GIA111–GIA115 check each image input for test coverage unless its corresponding
 validator is present. Tests must reference local files in the tool's `test-data`
 directory. Images and their axes are read using giatools, including its
-OME-Zarr backend. Only the first image series in each test file is inspected.
+OME-Zarr backend. Only the first image series in each test file is inspected,
+because multi-image datasets are currently not intentionally used in GIA tests.
 These checks apply to TIFF, PNG, JPEG, and OME-Zarr inputs;
 other declared formats, including the generic `image` datatype, are skipped.
 Unknown axes, unsupported test files, and unreadable files cannot establish
