@@ -174,10 +174,10 @@ class ImageCoverageTest(unittest.TestCase):
     def test_empty_images_and_unknown_axes_report_details(self):
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="binary.tiff"/></test>'
-        with patch('gialint._checks._image_coverage.peek_num_images_in_file', return_value=0):
+        with patch('gialint.utils._image_coverage.peek_num_images_in_file', return_value=0):
             results = self.check('GIA111', inputs, tests)
         self.assertIn('No images found', results[0]['details'])
-        with patch('gialint._checks._image_coverage.imreadraw', return_value=(np.zeros((2, 2)), 'QYX', None)):
+        with patch('gialint.utils._image_coverage.imreadraw', return_value=(np.zeros((2, 2)), 'QYX', None)):
             results = self.check('GIA111', inputs, tests)
         self.assertIn('unknown image axes', results[0]['details'])
 
@@ -188,7 +188,7 @@ class ImageCoverageTest(unittest.TestCase):
             writer.write(np.zeros((4, 5, 3), dtype=np.uint8), metadata={'axes': 'YXS'}, photometric='rgb')
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="series.tiff"/></test>'
-        with patch('gialint._checks._image_coverage.imreadraw', wraps=imreadraw) as reader:
+        with patch('gialint.utils._image_coverage.imreadraw', wraps=imreadraw) as reader:
             self.assertEqual(self.check('GIA111', inputs, tests), [])
             self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
 

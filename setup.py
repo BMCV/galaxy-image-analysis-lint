@@ -15,7 +15,7 @@ setup(
     author_email='leonid.kostrykin@bioquant.uni-heidelberg.de',
     url='https://kostrykin.com',
     license='MIT',
-    packages=['gialint', 'gialint._checks'],
+    packages=['gialint', 'gialint._checks', 'gialint.utils'],
     python_requires='>=3.11',
     install_requires=[
         'galaxy-util>=25.0',
