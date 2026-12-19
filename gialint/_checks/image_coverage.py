@@ -1,14 +1,12 @@
 import ast
-import itertools
-import json
 from pathlib import Path
 
 import numpy as np
-import tensorstore
-import tifffile
-from PIL import (
-    Image,
-    ImageSequence,
+from giatools.io import (
+    CorruptFileError,
+    UnsupportedFileError,
+    imreadraw,
+    peek_num_images_in_file,
 )
 
 IMAGE_FORMATS = frozenset((
@@ -112,47 +110,31 @@ def _non_binary(chunks):
     return False
 
 
-def _zarr_chunks(array):
-    chunks = array.chunk_layout.read_chunk.shape
-    ranges = (range(0, length, chunk) for length, chunk in zip(array.shape, chunks))
-    for start in itertools.product(*ranges):
-        yield array[tuple(slice(pos, pos + chunk) for pos, chunk in zip(start, chunks))].read().result()
+def _chunks(data):
+    if hasattr(data, 'to_delayed'):
+        for chunk in data.to_delayed().flat:
+            yield chunk.compute()
+    else:
+        yield data
 
 
 def _covers(path, validator):
-    if path.is_dir():
-        version3 = (path / 'zarr.json').is_file()
-        with (path / ('zarr.json' if version3 else '.zattrs')).open() as stream:
-            attributes = json.load(stream)
-        if version3:
-            attributes = attributes['attributes']
-        multiscales = attributes['ome']['multiscales'] if 'ome' in attributes else attributes['multiscales']
-        scale = multiscales[0]
-        axes = ''.join(axis['name'] if isinstance(axis, dict) else axis for axis in scale['axes'])
-        dataset = (path / scale['datasets'][0]['path']).resolve()
-        array = tensorstore.open({
-            'driver': 'zarr3' if version3 else 'zarr',
-            'kvstore': {'driver': 'file', 'path': str(dataset) + '/'},
-        }, open=True).result()
-        sizes, ambiguous = _axis_sizes(array.shape, axes)
-    elif path.suffix.lower() in ('.tif', '.tiff'):
-        with tifffile.TiffFile(path) as image:
-            if validator == 'is_binary':
-                return _non_binary(page.asarray() for series in image.series for page in series.pages)
-            for series in image.series:
-                sizes, ambiguous = _axis_sizes(series.shape, series.axes)
-                if _matches(sizes, ambiguous, validator):
-                    return True
-            return False
-    else:
-        with Image.open(path) as image:
-            sizes = {'C': len(image.getbands()), 'T': getattr(image, 'n_frames', 1), 'Z': 1}
-            if validator == 'is_binary':
-                return _non_binary(np.asarray(frame) for frame in ImageSequence.Iterator(image))
-            return _matches(sizes, False, validator)
+    count = peek_num_images_in_file(path)
+    if not count:
+        raise ValueError(f'No images found in {path}')
+
+    def images():
+        for position in range(count):
+            data, axes, _ = imreadraw(path, position=position)
+            yield data, axes
+
     if validator == 'is_binary':
-        return _non_binary(_zarr_chunks(array))
-    return _matches(sizes, ambiguous, validator)
+        return _non_binary(chunk for data, _ in images() for chunk in _chunks(data))
+    for data, axes in images():
+        sizes, ambiguous = _axis_sizes(data.shape, axes)
+        if _matches(sizes, ambiguous, validator):
+            return True
+    return False
 
 
 def _matches(sizes, ambiguous, validator):
@@ -185,7 +167,10 @@ def check_coverage(tool_xml_root, tool_path, validator):
                     if _covers(path, validator):
                         covered = True
                         break
-                except (OSError, ValueError, KeyError, TypeError, IndexError, EOFError, RuntimeError) as exc:
+                except (
+                    OSError, ValueError, KeyError, TypeError, IndexError, EOFError, RuntimeError,
+                    CorruptFileError, UnsupportedFileError,
+                ) as exc:
                     errors.append(f'{value}: {exc}')
             if covered:
                 break

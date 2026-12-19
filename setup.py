@@ -24,8 +24,7 @@ setup(
         'Cheetah3>=3.2.6.post1',
         'pyyaml>=6.0.3',
         'numpy>=1.23.5',
-        'Pillow>=10.0',
-        'tifffile>=2023.7.10',
-        'tensorstore>=0.1.70',
+        'giatools>=0.7.3',
+        'ome-zarr>=0.12.2,<0.13; python_version >= "3.11"',
     ],
 )

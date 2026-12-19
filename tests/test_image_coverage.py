@@ -1,16 +1,23 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
-import tensorstore
 import tifffile
 from galaxy.util import xml_macros
+from giatools.io import (
+    backends,
+    imreadraw,
+)
 from lxml import etree
 from PIL import Image
 
 import gialint
+
+HAS_OMEZARR = any(backend.name == 'omezarr' for backend in backends)
+if HAS_OMEZARR:
+    import zarr
 
 
 class ImageCoverageTest(unittest.TestCase):
@@ -30,32 +37,24 @@ class ImageCoverageTest(unittest.TestCase):
             metadata={'axes': 'YX'},
         )
         Image.fromarray(np.full((4, 5, 3), 7, dtype=np.uint8)).save(self.data / 'rgb.png')
-        self.create_zarr('image.zarr', np.arange(24, dtype=np.uint8).reshape(2, 3, 4), 'zyx', (1, 2, 2), 2)
+        if HAS_OMEZARR:
+            self.create_zarr('image.zarr', np.arange(24, dtype=np.uint8).reshape(2, 3, 4), 'zyx', (1, 2, 2), 2)
 
     def create_zarr(self, name, data, axes, chunks, version):
-        root = self.data / name
-        root.mkdir()
-        multiscales = [{'axes': [{'name': a} for a in axes], 'datasets': [{'path': '0'}]}]
+        root = zarr.open_group(str(self.data / name), mode='w', zarr_format=version)
+        multiscales = [{
+            'version': '0.4' if version == 2 else '0.5',
+            'axes': [{'name': a, 'type': 'space'} for a in axes],
+            'datasets': [{
+                'path': '0',
+                'coordinateTransformations': [{'type': 'scale', 'scale': [1.0] * len(axes)}],
+            }],
+        }]
         if version == 2:
-            (root / '.zattrs').write_text(json.dumps({'multiscales': multiscales}))
-            metadata = {
-                'zarr_format': 2, 'shape': data.shape, 'chunks': chunks, 'dtype': '|u1',
-                'compressor': None, 'fill_value': 0, 'order': 'C', 'filters': None,
-            }
+            root.attrs['multiscales'] = multiscales
         else:
-            (root / 'zarr.json').write_text(json.dumps({'attributes': {'ome': {'multiscales': multiscales}}}))
-            metadata = {
-                'zarr_format': 3, 'node_type': 'array', 'shape': data.shape, 'data_type': 'uint8',
-                'chunk_grid': {'name': 'regular', 'configuration': {'chunk_shape': chunks}},
-                'chunk_key_encoding': {'name': 'default', 'configuration': {'separator': '/'}},
-                'fill_value': 0, 'codecs': [{'name': 'bytes'}],
-            }
-        array = tensorstore.open({
-            'driver': 'zarr3' if version == 3 else 'zarr',
-            'kvstore': {'driver': 'file', 'path': str(root / '0') + '/'},
-            'metadata': metadata,
-        }, create=True, open=True).result()
-        array.write(data).result()
+            root.attrs['ome'] = {'version': '0.5', 'multiscales': multiscales}
+        root.create_array('0', data=data, chunks=chunks)
 
     def check(self, code, inputs, tests='', path=True):
         tool = etree.fromstring(f'<tool>\n<inputs>{inputs}</inputs>\n<tests>{tests}</tests>\n</tool>')
@@ -84,7 +83,7 @@ class ImageCoverageTest(unittest.TestCase):
         inputs = '<param name="image" type="data" format="tiff,png,zarr"/>'
         for code, (first, second, third, fourth) in cases.items():
             for value, expected in ((first, 0), (second, 0), (third, 1), (fourth, 1)):
-                if value is not None:
+                if value is not None and (value != 'image.zarr' or HAS_OMEZARR):
                     with self.subTest(code=code, image=value):
                         tests = f'<test><param name="image" value="{value}"/></test>'
                         self.assertEqual(len(self.check(code, inputs, tests)), expected)
@@ -145,6 +144,27 @@ class ImageCoverageTest(unittest.TestCase):
         results = self.check('GIA110', inputs, '<test><param name="i" value="missing.tiff"/></test>', path=False)
         self.assertIn('tool directory is unavailable', results[0]['details'])
 
+    def test_giatools_reads_all_image_series(self):
+        path = self.data / 'series.tiff'
+        with tifffile.TiffWriter(path) as writer:
+            writer.write(np.zeros((4, 5), dtype=np.uint8), metadata={'axes': 'YX'})
+            writer.write(np.zeros((4, 5, 3), dtype=np.uint8), metadata={'axes': 'YXS'}, photometric='rgb')
+        inputs = '<param name="i" type="data" format="tiff"/>'
+        tests = '<test><param name="i" value="series.tiff"/></test>'
+        with patch('gialint._checks.image_coverage.imreadraw', wraps=imreadraw) as reader:
+            self.assertEqual(self.check('GIA110', inputs, tests), [])
+            self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
+
+    def test_giatools_corrupt_image_error_is_reported(self):
+        tifffile.imwrite(
+            self.data / 'invalid_axes.tiff', np.zeros((3, 5, 6), dtype=np.uint8),
+            metadata={'axes': 'AYX'}, photometric='minisblack',
+        )
+        inputs = '<param name="i" type="data" format="tiff"/>'
+        tests = '<test><param name="i" value="invalid_axes.tiff"/></test>'
+        results = self.check('GIA112', inputs, tests)
+        self.assertIn('unsupported axes', results[0]['details'])
+
     def test_unknown_tiff_axis_does_not_prove_2d(self):
         tifffile.imwrite(
             self.data / 'unknown.tiff', np.zeros((3, 5, 6), dtype=np.uint8),
@@ -155,6 +175,7 @@ class ImageCoverageTest(unittest.TestCase):
         self.assertEqual(len(self.check('GIA112', inputs, tests)), 1)
         self.assertEqual(len(self.check('GIA113', inputs, tests)), 1)
 
+    @unittest.skipUnless(HAS_OMEZARR, 'giatools OME-Zarr backend requires Python 3.11 or later')
     def test_non_binary_values_can_span_zarr_chunks(self):
         self.create_zarr('chunks.zarr', np.array([[0, 0, 1, 1, 2, 2]], dtype=np.uint8), 'yx', (1, 2), 3)
         inputs = '<param name="i" type="data" format="zarr"/>'
