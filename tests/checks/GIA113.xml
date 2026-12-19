@@ -1,0 +1,10 @@
+<tests>
+    <test-tool lines_with_volations="+2">
+        <inputs>
+            <param name="image" type="data" format="tiff"/>
+        </inputs>
+    </test-tool>
+    <test-tool>
+        <inputs><param name="image" type="data" format="tiff"><expand macro="validators/is_2d"/></param></inputs>
+    </test-tool>
+</tests>
