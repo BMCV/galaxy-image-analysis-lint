@@ -58,6 +58,32 @@ class ImageCoverageTest(unittest.TestCase):
         self.assertTrue({'GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'} <= codes)
         self.assertNotIn('GIA110', codes)
 
+    def test_only_supported_image_formats_are_checked(self):
+        codes = ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115')
+        supported = ('tif', 'tiff', 'ome.tiff', 'zarr', 'ome.zarr', 'ome_zarr', 'png', 'jpg', 'jpeg')
+        unsupported = ('image', 'dcm', 'gif', 'bmp', 'czi', 'pdf', 'tabular')
+        for code in codes:
+            for image_format in supported:
+                with self.subTest(code=code, image_format=image_format):
+                    inputs = f'<param name="i" type="data" format="{image_format}"/>'
+                    self.assertEqual(len(self.check(code, inputs)), 1)
+            for image_format in unsupported:
+                with self.subTest(code=code, image_format=image_format):
+                    inputs = f'<param name="i" type="data" format="{image_format}"/>'
+                    self.assertEqual(self.check(code, inputs), [])
+            inputs = '<param name="i" type="data" format="dcm, TIFF"/>'
+            self.assertEqual(len(self.check(code, inputs)), 1)
+
+    def test_jpeg_is_read_and_unsupported_formats_are_not_inspected(self):
+        Image.fromarray(np.full((4, 5, 3), 7, dtype=np.uint8)).save(self.data / 'rgb.jpg')
+        tests = '<test><param name="i" value="rgb.jpg"/></test>'
+        inputs = '<param name="i" type="data" format="jpeg"/>'
+        self.assertEqual(self.check('GIA111', inputs, tests), [])
+        inputs = '<param name="i" type="data" format="dcm"/>'
+        with patch('gialint.utils._image_coverage.peek_num_images_in_file') as reader:
+            self.assertEqual(self.check('GIA111', inputs, tests), [])
+            reader.assert_not_called()
+
     def test_require_coverage_for_each_image_parameter(self):
         for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
             with self.subTest(code=code):

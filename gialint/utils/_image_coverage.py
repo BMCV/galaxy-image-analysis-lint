@@ -10,10 +10,7 @@ from giatools.io import (
 )
 
 IMAGE_FORMATS = frozenset((
-    'image', 'tif', 'tiff', 'ome.tiff', 'zarr', 'ome.zarr', 'ome_zarr',
-    'png', 'jpg', 'jpeg', 'bmp', 'gif', 'im', 'pcd', 'pcx', 'ppm', 'psd',
-    'xbm', 'xpm', 'rgb', 'pbm', 'pgm', 'eps', 'rast', 'pdf', 'dcm',
-    'czi', 'lif', 'obf', 'nd2', 'oib', 'nrrd', 'vms', 'mrxs', 'svslide',
+    'tif', 'tiff', 'ome.tiff', 'zarr', 'ome.zarr', 'ome_zarr', 'png', 'jpg', 'jpeg',
 ))
 
 _VALIDATOR_EXPRESSIONS = {
