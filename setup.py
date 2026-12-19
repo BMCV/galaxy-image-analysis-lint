@@ -25,7 +25,7 @@ setup(
         'legacy-cgi>=2.6.4; python_version >= "3.13"',  # required by Cheetah3 for Python 3.13+
         'pyyaml>=6.0.3',
         'numpy>=1.23.5',
-        'giatools[omezarr]>=0.7.3',
+        'giatools[omezarr]>=0.7.4',
         'imagecodecs>=2025.11.11',
     ],
 )

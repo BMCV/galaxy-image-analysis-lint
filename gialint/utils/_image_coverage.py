@@ -193,7 +193,7 @@ def check_coverage(tool_xml_root, tool_path, validator):
                     OSError, ValueError, KeyError, TypeError, IndexError, EOFError, RuntimeError,
                     CorruptFileError, UnsupportedFileError,
                 ) as exc:
-                    errors.append(f'{value}: {exc}')
+                    errors.append(f'{value}: {repr(exc)}')
             if covered:
                 break
         if not covered:
