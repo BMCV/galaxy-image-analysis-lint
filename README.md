@@ -4,7 +4,6 @@
 [![PyPI](https://img.shields.io/pypi/v/gialint)](http://pypi.org/p/gialint)
 
 Install from PyPI (Python 3.11 or later):
-
 ```bash
 python -m pip install gialint
 ```
