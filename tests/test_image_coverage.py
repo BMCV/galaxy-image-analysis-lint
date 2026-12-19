@@ -117,6 +117,10 @@ class ImageCoverageTest(unittest.TestCase):
         root = xml_macros.load(str(self.path / 'tool.xml')).getroot()
         self.assertEqual(list(gialint.check('GIA113', root, self.path)), [])
 
+    def test_invalid_validator_expression_does_not_exempt_input(self):
+        inputs = '<param name="i" type="data" format="tiff"><validator type="expression">int(</validator></param>'
+        self.assertEqual(len(self.check('GIA111', inputs)), 1)
+
     def test_conditional_and_repeated_parameters(self):
         inputs = '''<conditional name="choice"><param name="kind" type="select">
           <option value="one" selected="true"/><option value="two"/></param>
@@ -128,6 +132,31 @@ class ImageCoverageTest(unittest.TestCase):
           <repeat name="r"><param name="image" value="binary.tiff"/></repeat>
           <repeat name="r"><param name="image" value="multi.tiff"/></repeat></test>'''
         self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
+
+    def test_conditional_defaults_and_missing_selector(self):
+        selectors = (
+            '<param name="kind" type="select"><option value="one" selected="True"/></param>',
+            '<param name="kind" type="select"><option value="one"/></param>',
+            '<param name="kind" type="select" value="one"/>',
+        )
+        tests = '<test><conditional name="choice"><param name="image" value="multi.tiff"/></conditional></test>'
+        for selector in selectors:
+            with self.subTest(selector=selector):
+                inputs = (
+                    f'<conditional name="choice">{selector}<when value="one">'
+                    '<param name="image" type="data" format="tiff"/></when></conditional>'
+                )
+                self.assertEqual(self.check('GIA111', inputs, tests), [])
+        inputs = ('<conditional name="choice"><when value="one">'
+                  '<param name="image" type="data" format="tiff"/></when></conditional>')
+        self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
+
+    def test_collection_elements_count_as_test_inputs(self):
+        inputs = '<param name="i" type="data" format="tiff"/>'
+        tests = '''<test><param name="i"><collection>
+          <element name="first" value="binary.tiff"/><element name="second" value="multi.tiff"/>
+          </collection></param></test>'''
+        self.assertEqual(self.check('GIA111', inputs, tests), [])
 
     def test_failed_tests_do_not_count(self):
         inputs = '<param name="i" type="data" format="tiff"/>'
@@ -141,6 +170,16 @@ class ImageCoverageTest(unittest.TestCase):
         self.assertIn('missing.tiff', results[0]['details'])
         results = self.check('GIA111', inputs, '<test><param name="i" value="missing.tiff"/></test>', path=False)
         self.assertIn('tool directory is unavailable', results[0]['details'])
+
+    def test_empty_images_and_unknown_axes_report_details(self):
+        inputs = '<param name="i" type="data" format="tiff"/>'
+        tests = '<test><param name="i" value="binary.tiff"/></test>'
+        with patch('gialint._checks._image_coverage.peek_num_images_in_file', return_value=0):
+            results = self.check('GIA111', inputs, tests)
+        self.assertIn('No images found', results[0]['details'])
+        with patch('gialint._checks._image_coverage.imreadraw', return_value=(np.zeros((2, 2)), 'QYX', None)):
+            results = self.check('GIA111', inputs, tests)
+        self.assertIn('unknown image axes', results[0]['details'])
 
     def test_giatools_reads_all_image_series(self):
         path = self.data / 'series.tiff'
