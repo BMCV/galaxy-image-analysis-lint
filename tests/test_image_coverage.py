@@ -199,12 +199,58 @@ class ImageCoverageTest(unittest.TestCase):
                   '<param name="image" type="data" format="tiff"/></when></conditional>')
         self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
 
+    def test_boolean_conditional_defaults_and_explicit_values(self):
+        cases = (
+            ('checked="true"', 'true', '', 0),
+            ('checked="false"', 'false', '', 0),
+            ('', 'false', '', 0),
+            ('checked="yes" truevalue="--label" falsevalue=""', '--label', '', 0),
+            ('checked="false" truevalue="--label" falsevalue=""', '', '', 0),
+            ('checked="true" truevalue="--label" falsevalue=""', '--label',
+             '<param name="label" value="false"/>', 1),
+            ('checked="false" truevalue="--label" falsevalue=""', '--label',
+             '<param name="label" value="true"/>', 0),
+            ('checked="false" truevalue="--label" falsevalue=""', '--label',
+             '<param name="label" value="--label"/>', 0),
+            ('checked="true" truevalue="--label" falsevalue=""', '',
+             '<param name="label" value=""/>', 0),
+        )
+        for attributes, branch, selection, expected in cases:
+            with self.subTest(attributes=attributes, branch=branch, selection=selection):
+                inputs = (
+                    f'<conditional name="label_option"><param name="label" type="boolean" {attributes}/>'
+                    f'<when value="{branch}"><param name="image" type="data" format="tiff"/></when></conditional>'
+                )
+                tests = (f'<test><conditional name="label_option">{selection}'
+                         '<param name="image" value="multi.tiff"/></conditional></test>')
+                self.assertEqual(len(self.check('GIA111', inputs, tests)), expected)
+
     def test_collection_elements_count_as_test_inputs(self):
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '''<test><param name="i"><collection>
           <element name="first" value="binary.tiff"/><element name="second" value="multi.tiff"/>
           </collection></param></test>'''
         self.assertEqual(self.check('GIA111', inputs, tests), [])
+
+    def test_image_collection_coverage(self):
+        inputs = '''<conditional name="inputs"><param name="type" type="select">
+          <option value="paired" selected="true"/></param><when value="paired">
+          <param name="pairs" type="data_collection" collection_type="list:paired" format="tiff,png"/>
+          </when></conditional>'''
+        tests = '''<test><conditional name="inputs"><param name="pairs"><collection type="list:paired">
+          <element name="pair"><collection type="paired">
+          <element name="forward" value="binary.tiff"/><element name="reverse" value="multi.tiff"/>
+          </collection></element></collection></param></conditional></test>'''
+        for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
+            with self.subTest(code=code):
+                self.assertEqual(len(self.check(code, inputs)), 1)
+                self.assertEqual(self.check(code, inputs, tests), [])
+        validator = '<expand macro="validators/is_single_channel"/>'
+        validated = inputs.replace('format="tiff,png"/>', f'format="tiff,png">{validator}</param>')
+        self.assertEqual(self.check('GIA111', validated), [])
+        self.assertEqual(self.check('GIA111', inputs.replace('tiff,png', 'tabular')), [])
+        missing = tests.replace('multi.tiff', 'missing.tiff')
+        self.assertIn('missing.tiff', self.check('GIA111', inputs, missing)[0]['details'])
 
     def test_failed_tests_do_not_count(self):
         inputs = '<param name="i" type="data" format="tiff"/>'

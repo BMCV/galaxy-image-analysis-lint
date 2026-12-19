@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
+from galaxy.util import string_as_bool
 from giatools.io import (
     CorruptFileError,
     UnsupportedFileError,
@@ -70,6 +71,14 @@ def _name(node):
     return node.get('name') or node.get('argument', '').removeprefix('--').replace('-', '_')
 
 
+def _boolean_value(selector, value):
+    if value == selector.get('truevalue', 'true'):
+        return True
+    if value == selector.get('falsevalue', 'false'):
+        return False
+    return string_as_bool(value)
+
+
 def _test_values(param, test):
     # Follow the input's containers in each test, including all repeat instances.
     ancestors = list(param.iterancestors())
@@ -81,6 +90,18 @@ def _test_values(param, test):
             selector = conditional.find('./param')
             if selector is None:
                 return
+            if selector.get('type') == 'boolean':
+                default = string_as_bool(selector.get('checked', 'false'))
+                expected = _boolean_value(selector, node.get('value'))
+                scopes = [
+                    scope for scope in scopes
+                    if next(
+                        (_boolean_value(selector, p.get('value')) for p in scope.findall('./param')
+                         if _name(p) == _name(selector)),
+                        default,
+                    ) == expected
+                ]
+                continue
             selected = selector.find('./option[@selected="true"]')
             if selected is None:
                 selected = selector.find('./option[@selected="True"]')
@@ -166,7 +187,7 @@ def _matches(sizes, ambiguous, validator):
 
 
 def check_coverage(tool_xml_root, tool_path, validator):
-    for param in tool_xml_root.findall('.//inputs//param[@type="data"]'):
+    for param in tool_xml_root.xpath('.//inputs//param[@type="data" or @type="data_collection"]'):
         formats = {item.strip().lower() for item in param.get('format', '').split(',')}
         if not formats.intersection(IMAGE_FORMATS) or _has_validator(param, validator):
             continue
