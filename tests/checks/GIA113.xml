@@ -5,6 +5,6 @@
         </inputs>
     </test-tool>
     <test-tool>
-        <inputs><param name="image" type="data" format="tiff"><expand macro="validators/is_3d"/></param></inputs>
+        <inputs><param name="image" type="data" format="tiff"><expand macro="validators/is_2d"/></param></inputs>
     </test-tool>
 </tests>

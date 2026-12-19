@@ -53,8 +53,13 @@ class ImageCoverageTest(unittest.TestCase):
         tool = etree.fromstring(f'<tool>\n<inputs>{inputs}</inputs>\n<tests>{tests}</tests>\n</tool>')
         return list(gialint.check(code, tool, self.path if path else None))
 
+    def test_registered_coverage_codes(self):
+        codes = set(gialint.list_codes())
+        self.assertTrue({'GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'} <= codes)
+        self.assertNotIn('GIA110', codes)
+
     def test_require_coverage_for_each_image_parameter(self):
-        for code in ('GIA110', 'GIA111', 'GIA112', 'GIA113', 'GIA114'):
+        for code in ('GIA111', 'GIA112', 'GIA113', 'GIA114', 'GIA115'):
             with self.subTest(code=code):
                 results = self.check(
                     code, '<param name="a" type="data" format="tiff"/>'
@@ -63,15 +68,15 @@ class ImageCoverageTest(unittest.TestCase):
                     '<test><param name="a" value="multi.tiff"/></test>',
                 )
                 # The multi-dimensional TIFF is not 2-D, so both need a 2-D test.
-                self.assertEqual(len(results), 2 if code == 'GIA113' else 1)
+                self.assertEqual(len(results), 2 if code == 'GIA114' else 1)
 
     def test_image_properties(self):
         cases = {
-            'GIA110': ('multi.tiff', 'rgb.png', 'binary.tiff', 'image.zarr'),
-            'GIA111': ('multi.tiff', None, 'binary.tiff', 'rgb.png'),
-            'GIA112': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
-            'GIA113': ('binary.tiff', 'rgb.png', 'multi.tiff', 'image.zarr'),
-            'GIA114': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
+            'GIA111': ('multi.tiff', 'rgb.png', 'binary.tiff', 'image.zarr'),
+            'GIA112': ('multi.tiff', None, 'binary.tiff', 'rgb.png'),
+            'GIA113': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
+            'GIA114': ('binary.tiff', 'rgb.png', 'multi.tiff', 'image.zarr'),
+            'GIA115': ('multi.tiff', 'image.zarr', 'binary.tiff', 'rgb.png'),
         }
         inputs = '<param name="image" type="data" format="tiff,png,zarr"/>'
         for code, (first, second, third, fourth) in cases.items():
@@ -83,11 +88,11 @@ class ImageCoverageTest(unittest.TestCase):
 
     def test_expanded_and_unexpanded_validators(self):
         cases = {
-            'GIA110': ('is_single_channel', 'channels', '&lt; 2'),
-            'GIA111': ('is_single_frame', 'frames', '&lt; 2'),
-            'GIA112': ('is_2d', 'depth', '&lt; 2'),
-            'GIA113': ('is_3d', 'depth', '&gt;= 2'),
-            'GIA114': ('is_binary', 'num_unique_values', '&lt;= 2'),
+            'GIA111': ('is_single_channel', 'channels', '&lt; 2'),
+            'GIA112': ('is_single_frame', 'frames', '&lt; 2'),
+            'GIA113': ('is_2d', 'depth', '&lt; 2'),
+            'GIA114': ('is_3d', 'depth', '&gt;= 2'),
+            'GIA115': ('is_binary', 'num_unique_values', '&lt;= 2'),
         }
         for code, (name, field, comparison) in cases.items():
             for validator in (
@@ -110,7 +115,7 @@ class ImageCoverageTest(unittest.TestCase):
           <inputs><param name="i" type="data" format="tiff"><expand macro="validators/is_2d"/></param></inputs>
           </tool>''')
         root = xml_macros.load(str(self.path / 'tool.xml')).getroot()
-        self.assertEqual(list(gialint.check('GIA112', root, self.path)), [])
+        self.assertEqual(list(gialint.check('GIA113', root, self.path)), [])
 
     def test_conditional_and_repeated_parameters(self):
         inputs = '''<conditional name="choice"><param name="kind" type="select">
@@ -122,19 +127,19 @@ class ImageCoverageTest(unittest.TestCase):
           <param name="image" value="multi.tiff"/></conditional>
           <repeat name="r"><param name="image" value="binary.tiff"/></repeat>
           <repeat name="r"><param name="image" value="multi.tiff"/></repeat></test>'''
-        self.assertEqual(len(self.check('GIA110', inputs, tests)), 1)
+        self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
 
     def test_failed_tests_do_not_count(self):
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '''<test expect_failure="true"><param name="i" value="multi.tiff"/></test>
           <test expect_exit_code="1"><param name="i" value="multi.tiff"/></test>'''
-        self.assertEqual(len(self.check('GIA110', inputs, tests)), 1)
+        self.assertEqual(len(self.check('GIA111', inputs, tests)), 1)
 
     def test_unreadable_images_report_details(self):
         inputs = '<param name="i" type="data" format="tiff"/>'
-        results = self.check('GIA110', inputs, '<test><param name="i" value="missing.tiff"/></test>')
+        results = self.check('GIA111', inputs, '<test><param name="i" value="missing.tiff"/></test>')
         self.assertIn('missing.tiff', results[0]['details'])
-        results = self.check('GIA110', inputs, '<test><param name="i" value="missing.tiff"/></test>', path=False)
+        results = self.check('GIA111', inputs, '<test><param name="i" value="missing.tiff"/></test>', path=False)
         self.assertIn('tool directory is unavailable', results[0]['details'])
 
     def test_giatools_reads_all_image_series(self):
@@ -145,7 +150,7 @@ class ImageCoverageTest(unittest.TestCase):
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="series.tiff"/></test>'
         with patch('gialint._checks._image_coverage.imreadraw', wraps=imreadraw) as reader:
-            self.assertEqual(self.check('GIA110', inputs, tests), [])
+            self.assertEqual(self.check('GIA111', inputs, tests), [])
             self.assertEqual([call.kwargs['position'] for call in reader.call_args_list], [0, 1])
 
     def test_giatools_corrupt_image_error_is_reported(self):
@@ -155,7 +160,7 @@ class ImageCoverageTest(unittest.TestCase):
         )
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="invalid_axes.tiff"/></test>'
-        results = self.check('GIA112', inputs, tests)
+        results = self.check('GIA113', inputs, tests)
         self.assertIn('unsupported axes', results[0]['details'])
 
     def test_unknown_tiff_axis_does_not_prove_2d(self):
@@ -165,20 +170,20 @@ class ImageCoverageTest(unittest.TestCase):
         )
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="unknown.tiff"/></test>'
-        self.assertEqual(len(self.check('GIA112', inputs, tests)), 1)
         self.assertEqual(len(self.check('GIA113', inputs, tests)), 1)
+        self.assertEqual(len(self.check('GIA114', inputs, tests)), 1)
 
     def test_non_binary_values_can_span_zarr_chunks(self):
         self.create_zarr('chunks.zarr', np.array([[0, 0, 1, 1, 2, 2]], dtype=np.uint8), 'yx', (1, 2), 3)
         inputs = '<param name="i" type="data" format="zarr"/>'
         tests = '<test><param name="i" value="chunks.zarr"/></test>'
-        self.assertEqual(self.check('GIA114', inputs, tests), [])
+        self.assertEqual(self.check('GIA115', inputs, tests), [])
         tool = etree.fromstring(f'<tool><inputs>{inputs}</inputs><tests>{tests}</tests></tool>')
-        self.assertEqual(list(gialint.check('GIA114', tool, self.path / '..' / self.path.name)), [])
+        self.assertEqual(list(gialint.check('GIA115', tool, self.path / '..' / self.path.name)), [])
 
     def test_nan_values_are_not_counted_repeatedly(self):
         image = np.array([[[np.nan, 0], [0, np.nan]], [[np.nan, 0], [0, np.nan]]], dtype=np.float32)
         tifffile.imwrite(self.data / 'nan.tiff', image, metadata={'axes': 'TYX'}, photometric='minisblack')
         inputs = '<param name="i" type="data" format="tiff"/>'
         tests = '<test><param name="i" value="nan.tiff"/></test>'
-        self.assertEqual(len(self.check('GIA114', inputs, tests)), 1)
+        self.assertEqual(len(self.check('GIA115', inputs, tests)), 1)
