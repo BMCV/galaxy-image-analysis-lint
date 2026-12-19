@@ -2,6 +2,20 @@ import pathlib
 
 from lxml import etree
 
+from ._image_coverage import check_coverage
+
+__all__ = [
+    'InputDataset',
+    'Output',
+    'UnsetValue',
+    'check_coverage',
+    'flat_dict_to_nested',
+    'get_base_namespace',
+    'get_full_name',
+    'get_test_inputs',
+    'list_tests',
+]
+
 
 def _create_simple_type_converter(target_type):
     def _type(value: str):

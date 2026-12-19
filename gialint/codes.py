@@ -2,6 +2,11 @@
 GIA101 = 'Use `format="tabular,tsv"` for table data input parameters or a superset thereof.'
 GIA102 = 'Use `tiff` instead of `tif`.'
 GIA103 = 'Use `format="tabular"` for table data output.'
+GIA111 = 'Test multi-channel images unless the input has the single-channel validator.'
+GIA112 = 'Test multi-frame images unless the input has the single-frame validator.'
+GIA113 = 'Test 3-D images unless the input has the 2-D validator.'
+GIA114 = 'Test 2-D images unless the input has the 3-D validator.'
+GIA115 = 'Test non-binary images unless the input has the binary validator.'
 
 # Issues with the `command` or `configfiles` sections
 GIA201 = 'Zarr input images require special treatment within the `command` of the tool.'
